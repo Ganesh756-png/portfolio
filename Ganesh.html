@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ganesh's Portfolio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <style>
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fadeInUp { animation: fadeInUp 0.8s ease-out forwards; }
+    .stagger-1 { animation-delay: 0.1s; }
+    .stagger-2 { animation-delay: 0.2s; }
+    .stagger-3 { animation-delay: 0.3s; }
+    
+    .glass {
+      background: rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+  </style>
+</head>
+<body class="bg-gray-50">
+  <div id="root"></div>
+
+  <script>
+    const { useState, useEffect } = React;
+
+    // ===== STORAGE =====
+    const Storage = {
+      get: (key, def) => {
+        const val = localStorage.getItem(key);
+        return val ? JSON.parse(val) : def;
+      },
+      set: (key, val) => localStorage.setItem(key, JSON.stringify(val))
+    };
+
+    // Initialize data
+    if (!localStorage.getItem('portfolio_init')) {
+      Storage.set('portfolio_password', 'Admin123');
+      Storage.set('portfolio_about', {
+        name: 'Ganesh',
+        title: 'Data Analyst & Aspiring Data Engineer',
+        bio: 'Building data solutions and growing my data engineering skills'
+      });
+      Storage.set('portfolio_contact', {
+        email: 'work.ganeshthakur@gmail.com',
+        phone: '+91 9860040099',
+        linkedin: 'https://www.linkedin.com/in/ganeshthakurdev',
+        github: 'https://github.com/Ganesh756-png'
+      });
+      Storage.set('portfolio_projects', []);
+      Storage.set('portfolio_courses', []);
+      Storage.set('portfolio_experience', []);
+      Storage.set('portfolio_skills', ['SQL', 'Python', 'Excel', 'Data Visualization', 'ETL']);
+      Storage.set('portfolio_init', true);
+    }
+
+    // ===== LOGIN PAGE =====
+    function LoginPage({ onLogin }) {
+      const [pass, setPass] = useState('');
+      const [err, setErr] = useState('');
+
+      const handleLogin = (e) => {
+        e.preventDefault();
+        if (pass === Storage.get('portfolio_password', 'Admin123')) {
+          onLogin();
+        } else {
+          setErr('Invalid password');
+          setPass('');
+        }
+      };
+
+      return React.createElement('div', { className: 'min-h-screen bg-gradient-to-br from-cyan-500 to-teal-600 flex items-center justify-center p-4' },
+        React.createElement('div', { className: 'bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md' },
+          React.createElement('h1', { className: 'text-4xl font-bold text-gray-800 mb-2 text-center' }, 'Admin Panel'),
+          React.createElement('p', { className: 'text-gray-600 text-center mb-8' }, 'Enter password to manage your portfolio'),
+          React.createElement('form', { onSubmit: handleLogin },
+            React.createElement('div', { className: 'mb-6' },
+              React.createElement('label', { className: 'block text-sm font-semibold text-gray-700 mb-2' }, 'Password'),
+              React.createElement('input', {
+                type: 'password',
+                value: pass,
+                onChange: (e) => { setPass(e.target.value); setErr(''); },
+                placeholder: 'Enter admin password',
+                className: 'w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-cyan-500 focus:outline-none text-lg'
+              })
+            ),
+            err && React.createElement('div', { className: 'text-red-600 text-sm font-semibold mb-4 text-center' }, err),
+            React.createElement('button', { type: 'submit', className: 'w-full bg-gradient-to-r from-cyan-500 to-teal-500 text-white font-bold py-3 rounded-lg hover:shadow-lg transition' }, 'Login'),
+
+          )
+        )
+      );
+    }
+
+    // ===== ADMIN SECTION =====
+    function AdminSection({ onLogout }) {
+      const [tab, setTab] = useState('projects');
+      const [projects, setProjects] = useState(Storage.get('portfolio_projects', []));
+      const [courses, setCourses] = useState(Storage.get('portfolio_courses', []));
+      const [experience, setExperience] = useState(Storage.get('portfolio_experience', []));
+
+      // Project Form
+      function ProjectForm() {
+        const [form, setForm] = useState({ title: '', desc: '', image: '', link: '', tags: '' });
+        const [edit, setEdit] = useState(null);
+
+        const handleSubmit = (e) => {
+          e.preventDefault();
+          if (!form.title || !form.desc) return alert('Fill title and description');
+          
+          if (edit) {
+            const updated = projects.map(p => p.id === edit ? { ...form, id: edit } : p);
+            setProjects(updated);
+            Storage.set('portfolio_projects', updated);
+            setEdit(null);
+          } else {
+            const tags = form.tags.split(',').map(t => t.trim()).filter(t => t);
+            const newProject = { ...form, id: Date.now(), tags };
+            setProjects([...projects, newProject]);
+            Storage.set('portfolio_projects', [...projects, newProject]);
+          }
+          setForm({ title: '', desc: '', image: '', link: '', tags: '' });
+        };
+
+        const handleImage = (e) => {
+          const file = e.target.files[0];
+          if (file) {
+            const reader = new FileReader();
+            reader.onload = () => setForm({ ...form, image: reader.result });
+            reader.readAsDataURL(file);
+          }
+        };
+
+        return React.createElement('div', { className: 'bg-white p-6 rounded-lg shadow mb-6' },
+          React.createElement('form', { onSubmit: handleSubmit },
+            React.createElement('input', { 
+              type: 'text', 
+              placeholder: 'Project Title', 
+              value: form.title, 
+              onChange: (e) => setForm({ ...form, title: e.target.value }),
+              className: 'w-full border p-2 rounded mb-3'
+            }),
+            React.createElement('textarea', { 
+              placeholder: 'Description', 
+              value: form.desc, 
+              onChange: (e) => setForm({ ...form, desc: e.target.value }),
+              className: 'w-full border p-2 rounded mb-3 h-24'
+            }),
+            React.createElement('input', { 
+              type: 'url', 
+              placeholder: 'Project Link', 
+              value: form.link, 
+              onChange: (e) => setForm({ ...form, link: e.target.value }),
+              className: 'w-full border p-2 rounded mb-3'
+            }),
+            React.createElement('input', { 
+              type: 'text', 
+              placeholder: 'Tags (comma-separated)', 
+              value: form.tags, 
+              onChange: (e) => setForm({ ...form, tags: e.target.value }),
+              className: 'w-full border p-2 rounded mb-3'
+            }),
+            React.createElement('input', { 
+              type: 'file', 
+              accept: 'image/*',
+              onChange: handleImage,
+              className: 'w-full border p-2 rounded mb-3'
+            }),
+            form.image && React.createElement('img', { src: form.image, className: 'w-32 h-32 object-cover rounded mb-3' }),
+            React.createElement('button', { 
+              type: 'submit',
+              className: 'w-full bg-gradient-to-r from-cyan-500 to-teal-500 text-white font-bold py-2 rounded'
+            }, edit ? 'Update Project' : 'Add Project')
+          ),
+          React.createElement('div', { className: 'mt-6 space-y-3' },
+            projects.map(p =>
+              React.createElement('div', { key: p.id, className: 'border p-3 rounded flex justify-between items-start' },
+                React.createElement('div', {},
+                  React.createElement('h4', { className: 'font-bold' }, p.title),
+                  React.createElement('p', { className: 'text-sm text-gray-600' }, p.desc.substring(0, 50) + '...')
+                ),
+                React.createElement('div', { className: 'flex gap-2' },
+                  React.createElement('button', { 
+                    onClick: () => setEdit(p.id),
+                    className: 'px-2 py-1 bg-blue-500 text-white rounded text-sm'
+                  }, 'Edit'),
+                  React.createElement('button', { 
+                    onClick: () => { const upd = projects.filter(x => x.id !== p.id); setProjects(upd); Storage.set('portfolio_projects', upd); },
+                    className: 'px-2 py-1 bg-red-500 text-white rounded text-sm'
+                  }, 'Delete')
+                )
+              )
+            )
+          )
+        );
+      }
+
+      // Course Form
+      function CourseForm() {
+        const [form, setForm] = useState({ title: '', issuer: '', desc: '', image: '', cert: '' });
+        const [edit, setEdit] = useState(null);
+
+        const handleSubmit = (e) => {
+          e.preventDefault();
+          if (!form.title || !form.issuer) return alert('Fill title and issuer');
+          
+          if (edit) {
+            const updated = courses.map(c => c.id === edit ? { ...form, id: edit } : c);
+            setCourses(updated);
+            Storage.set('portfolio_courses', updated);
+            setEdit(null);
+          } else {
+            const newCourse = { ...form, id: Date.now() };
+            setCourses([...courses, newCourse]);
+            Storage.set('portfolio_courses', [...courses, newCourse]);
+          }
+          setForm({ title: '', issuer: '', desc: '', image: '', cert: '' });
+        };
+
+        const handleImage = (e) => {
+          const file = e.target.files[0];
+          if (file) {
+            const reader = new FileReader();
+            reader.onload = () => setForm({ ...form, image: reader.result });
+            reader.readAsDataURL(file);
+          }
+        };
+
+        return React.createElement('div', { className: 'bg-white p-6 rounded-lg shadow mb-6' },
+          React.createElement('form', { onSubmit: handleSubmit },
+            React.createElement('input', { 
+              type: 'text', 
+              placeholder: 'Course Title', 
+              value: form.title, 
+              onChange: (e) => setForm({ ...form, title: e.target.value }),
+              className: 'w-full border p-2 rounded mb-3'
+            }),
+            React.createElement('input', { 
+              type: 'text', 
+              placeholder: 'Issuer/Platform', 
+              value: form.issuer, 
+              onChange: (e) => setForm({ ...form, issuer: e.target.value }),
+              className: 'w-full border p-2 rounded mb-3'
+            }),
+            React.createElement('textarea', { 
+              placeholder: 'Description', 
+              value: form.desc, 
+              onChange: (e) => setForm({ ...form, desc: e.target.value }),
+              className: 'w-full border p-2 rounded mb-3 h-20'
+            }),
+            React.createElement('input', { 
+              type: 'url', 
+              placeholder: 'Certificate Link', 
+              value: form.cert, 
+              onChange: (e) => setForm({ ...form, cert: e.target.value }),
+              className: 'w-full border p-2 rounded mb-3'
+            }),
+            React.createElement('input', { 
+              type: 'file', 
+              accept: 'image/*',
+              onChange: handleImage,
+              className: 'w-full border p-2 rounded mb-3'
+            }),
+            form.image && React.createElement('img', { src: form.image, className: 'w-32 h-32 object-cover rounded mb-3' }),
+            React.createElement('button', { 
+              type: 'submit',
+              className: 'w-full bg-gradient-to-r from-cyan-500 to-teal-500 text-white font-bold py-2 rounded'
+            }, edit ? 'Update Course' : 'Add Course')
+          ),
+          React.createElement('div', { className: 'mt-6 space-y-3' },
+            courses.map(c =>
+              React.createElement('div', { key: c.id, className: 'border p-3 rounded flex justify-between items-start' },
+                React.createElement('div', {},
+                  React.createElement('h4', { className: 'font-bold' }, c.title),
+                  React.createElement('p', { className: 'text-sm text-cyan-600' }, c.issuer)
+                ),
+                React.createElement('div', { className: 'flex gap-2' },
+                  React.createElement('button', { 
+                    onClick: () => setEdit(c.id),
+                    className: 'px-2 py-1 bg-blue-500 text-white rounded text-sm'
+                  }, 'Edit'),
+                  React.createElement('button', { 
+                    onClick: () => { const upd = courses.filter(x => x.id !== c.id); setCourses(upd); Storage.set('portfolio_courses', upd); },
+                    className: 'px-2 py-1 bg-red-500 text-white rounded text-sm'
+                  }, 'Delete')
+                )
+              )
+            )
+          )
+        );
+      }
+
+      // Profile Form
+      function ProfileForm() {
+        const [about, setAbout] = useState(Storage.get('portfolio_about', {}));
+        const [contact, setContact] = useState(Storage.get('portfolio_contact', {}));
+
+        const handleSubmit = (e) => {
+          e.preventDefault();
+          Storage.set('portfolio_about', about);
+          Storage.set('portfolio_contact', contact);
+          alert('Profile updated! Refresh to see changes in public view.');
+        };
+
+        return React.createElement('div', { className: 'bg-white p-6 rounded-lg shadow mb-6' },
+          React.createElement('h3', { className: 'text-xl font-bold mb-4' }, 'About Info'),
+          React.createElement('form', { onSubmit: handleSubmit },
+            React.createElement('input', { 
+              type: 'text', 
+              placeholder: 'Name', 
+              value: about.name || '', 
+              onChange: (e) => setAbout({ ...about, name: e.target.value }),
+              className: 'w-full border p-2 rounded mb-3'
+            }),
+            React.createElement('input', { 
+              type: 'text', 
+              placeholder: 'Title', 
+              value: about.title || '', 
+              onChange: (e) => setAbout({ ...about, title: e.target.value }),
+              className: 'w-full border p-2 rounded mb-3'
+            }),
+            React.createElement('textarea', { 
+              placeholder: 'Bio', 
+              value: about.bio || '', 
+              onChange: (e) => setAbout({ ...about, bio: e.target.value }),
+              className: 'w-full border p-2 rounded mb-3 h-24'
+            }),
+            React.createElement('hr', { className: 'my-6' }),
+            React.createElement('h3', { className: 'text-xl font-bold mb-4' }, 'Contact Details'),
+            React.createElement('input', { 
+              type: 'email', 
+              placeholder: 'Email', 
+              value: contact.email || '', 
+              onChange: (e) => setContact({ ...contact, email: e.target.value }),
+              className: 'w-full border p-2 rounded mb-3'
+            }),
+            React.createElement('input', { 
+              type: 'text', 
+              placeholder: 'Phone', 
+              value: contact.phone || '', 
+              onChange: (e) => setContact({ ...contact, phone: e.target.value }),
+              className: 'w-full border p-2 rounded mb-3'
+            }),
+            React.createElement('input', { 
+              type: 'url', 
+              placeholder: 'LinkedIn URL', 
+              value: contact.linkedin || '', 
+              onChange: (e) => setContact({ ...contact, linkedin: e.target.value }),
+              className: 'w-full border p-2 rounded mb-3'
+            }),
+            React.createElement('input', { 
+              type: 'url', 
+              placeholder: 'GitHub URL', 
+              value: contact.github || '', 
+              onChange: (e) => setContact({ ...contact, github: e.target.value }),
+              className: 'w-full border p-2 rounded mb-3'
+            }),
+            React.createElement('input', { 
+              type: 'url', 
+              placeholder: 'Resume/CV Link (e.g. Google Drive)', 
+              value: contact.resume || '', 
+              onChange: (e) => setContact({ ...contact, resume: e.target.value }),
+              className: 'w-full border p-2 rounded mb-3'
+            }),
+            React.createElement('button', { 
+              type: 'submit',
+              className: 'w-full bg-gradient-to-r from-cyan-500 to-teal-500 text-white font-bold py-3 rounded'
+            }, 'Save Profile Changes')
+          )
+        );
+      }
+
+      // Skills Form
+      function SkillsForm() {
+        const [skills, setSkills] = useState(Storage.get('portfolio_skills', []));
+        const [newSkill, setNewSkill] = useState('');
+
+        const handleAdd = (e) => {
+          e.preventDefault();
+          if (!newSkill.trim()) return;
+          const updated = [...skills, newSkill.trim()];
+          setSkills(updated);
+          Storage.set('portfolio_skills', updated);
+          setNewSkill('');
+        };
+
+        const handleRemove = (skill) => {
+          const updated = skills.filter(s => s !== skill);
+          setSkills(updated);
+          Storage.set('portfolio_skills', updated);
+        };
+
+        return React.createElement('div', { className: 'bg-white p-6 rounded-lg shadow mb-6' },
+          React.createElement('h3', { className: 'text-xl font-bold mb-4' }, 'Manage Skills'),
+          React.createElement('form', { onSubmit: handleAdd, className: 'flex gap-2 mb-6' },
+            React.createElement('input', { 
+              type: 'text', 
+              placeholder: 'Add a skill (e.g. SQL)', 
+              value: newSkill, 
+              onChange: (e) => setNewSkill(e.target.value),
+              className: 'flex-1 border p-2 rounded'
+            }),
+            React.createElement('button', { 
+              type: 'submit',
+              className: 'bg-teal-500 text-white px-4 py-2 rounded font-bold'
+            }, 'Add')
+          ),
+          React.createElement('div', { className: 'flex flex-wrap gap-2' },
+            skills.map(skill => 
+              React.createElement('div', { key: skill, className: 'bg-gray-100 px-3 py-1 rounded-full flex items-center gap-2' },
+                React.createElement('span', {}, skill),
+                React.createElement('button', { 
+                  onClick: () => handleRemove(skill),
+                  className: 'text-red-500 font-bold hover:text-red-700'
+                }, '×')
+              )
+            )
+          )
+        );
+      }
+
+      return React.createElement('div', { className: 'min-h-screen bg-gray-100' },
+        React.createElement('nav', { className: 'bg-white shadow-lg' },
+          React.createElement('div', { className: 'max-w-6xl mx-auto px-4 py-4 flex justify-between items-center' },
+            React.createElement('h1', { className: 'text-3xl font-bold text-gray-800' }, 'Admin Panel'),
+            React.createElement('button', { onClick: onLogout, className: 'px-4 py-2 bg-red-500 text-white rounded font-semibold hover:bg-red-600' }, 'Logout')
+          )
+        ),
+        React.createElement('div', { className: 'max-w-6xl mx-auto px-4 py-8' },
+          React.createElement('div', { className: 'flex gap-2 mb-6 overflow-x-auto pb-2' },
+            React.createElement('button', { 
+              onClick: () => setTab('profile'),
+              className: tab === 'profile' ? 'px-6 py-2 bg-gradient-to-r from-cyan-500 to-teal-500 text-white rounded font-bold whitespace-nowrap' : 'px-6 py-2 bg-white text-gray-700 rounded font-bold border whitespace-nowrap'
+            }, '👤 Profile'),
+            React.createElement('button', { 
+              onClick: () => setTab('skills'),
+              className: tab === 'skills' ? 'px-6 py-2 bg-gradient-to-r from-cyan-500 to-teal-500 text-white rounded font-bold whitespace-nowrap' : 'px-6 py-2 bg-white text-gray-700 rounded font-bold border whitespace-nowrap'
+            }, '⚡ Skills'),
+            React.createElement('button', { 
+              onClick: () => setTab('projects'),
+              className: tab === 'projects' ? 'px-6 py-2 bg-gradient-to-r from-cyan-500 to-teal-500 text-white rounded font-bold whitespace-nowrap' : 'px-6 py-2 bg-white text-gray-700 rounded font-bold border whitespace-nowrap'
+            }, '📁 Projects'),
+            React.createElement('button', { 
+              onClick: () => setTab('courses'),
+              className: tab === 'courses' ? 'px-6 py-2 bg-gradient-to-r from-cyan-500 to-teal-500 text-white rounded font-bold whitespace-nowrap' : 'px-6 py-2 bg-white text-gray-700 rounded font-bold border whitespace-nowrap'
+            }, '📚 Courses'),
+            React.createElement('button', { 
+              onClick: () => setTab('experience'),
+              className: tab === 'experience' ? 'px-6 py-2 bg-gradient-to-r from-cyan-500 to-teal-500 text-white rounded font-bold whitespace-nowrap' : 'px-6 py-2 bg-white text-gray-700 rounded font-bold border whitespace-nowrap'
+            }, '💼 Experience')
+          ),
+          tab === 'profile' && React.createElement(ProfileForm),
+          tab === 'skills' && React.createElement(SkillsForm),
+          tab === 'projects' && React.createElement(ProjectForm),
+          tab === 'courses' && React.createElement(CourseForm),
+          tab === 'experience' && React.createElement(ExperienceForm)
+        )
+      );
+    }
+
+    // ===== PORTFOLIO VIEW =====
+    function PortfolioView() {
+      const [projects, setProjects] = useState(Storage.get('portfolio_projects', []));
+      const [courses, setCourses] = useState(Storage.get('portfolio_courses', []));
+      const [experience, setExperience] = useState(Storage.get('portfolio_experience', []));
+      const [skills, setSkills] = useState(Storage.get('portfolio_skills', []));
+      const [copyStatus, setCopyStatus] = useState('');
+      const about = Storage.get('portfolio_about', {});
+      const contact = Storage.get('portfolio_contact', {});
+
+      useEffect(() => {
+        const timer = setInterval(() => {
+          setProjects(Storage.get('portfolio_projects', []));
+          setCourses(Storage.get('portfolio_courses', []));
+          setExperience(Storage.get('portfolio_experience', []));
+          setSkills(Storage.get('portfolio_skills', []));
+        }, 1000);
+        return () => clearInterval(timer);
+      }, []);
+
+      return React.createElement('div', { className: 'min-h-screen bg-white font-sans' },
+        React.createElement('nav', { className: 'bg-white/80 backdrop-blur-md shadow-sm sticky top-0 z-50 border-b border-gray-100' },
+          React.createElement('div', { className: 'max-w-6xl mx-auto px-6 py-4 flex justify-between items-center' },
+            React.createElement('h1', { className: 'text-2xl font-black bg-gradient-to-r from-cyan-600 to-teal-600 bg-clip-text text-transparent tracking-tight' }, about.name || 'Portfolio'),
+            React.createElement('div', { className: 'flex gap-6 items-center' },
+              React.createElement('a', { href: '#projects', className: 'text-gray-600 hover:text-cyan-600 font-semibold transition' }, 'Projects'),
+              React.createElement('a', { href: '?admin=true', className: 'px-5 py-2 bg-gray-900 text-white rounded-full font-bold hover:bg-gray-800 transition shadow-lg' }, 'Admin')
+            )
+          )
+        ),
+
+        // Hero Section
+        React.createElement('header', { className: 'relative bg-slate-950 text-white py-32 overflow-hidden' },
+          React.createElement('div', { className: 'absolute inset-0 bg-[radial-gradient(circle_at_30%_30%,rgba(20,184,166,0.1),transparent)]' }),
+          React.createElement('div', { className: 'max-w-4xl mx-auto text-center px-6 relative z-10' },
+            React.createElement('div', { className: 'inline-block px-4 py-1.5 mb-6 bg-cyan-500/10 border border-cyan-500/20 rounded-full text-cyan-400 font-bold text-sm tracking-wider animate-fadeInUp' }, 'AVAILABLE FOR NEW OPPORTUNITIES'),
+            React.createElement('h1', { className: 'text-7xl font-black mb-6 tracking-tight animate-fadeInUp stagger-1' }, about.name),
+            React.createElement('p', { className: 'text-4xl font-light text-gray-400 mb-8 animate-fadeInUp stagger-2' }, about.title),
+            React.createElement('p', { className: 'text-xl text-gray-400 max-w-2xl mx-auto mb-12 leading-relaxed animate-fadeInUp stagger-3' }, about.bio),
+            React.createElement('div', { className: 'flex flex-wrap justify-center gap-4 animate-fadeInUp stagger-3' },
+              contact.email && React.createElement('button', {
+                onClick: () => {
+                  navigator.clipboard.writeText(contact.email).then(() => {
+                    setCopyStatus('Email copied!');
+                    setTimeout(() => setCopyStatus(''), 2000);
+                  });
+                },
+                className: 'px-8 py-4 bg-cyan-500 text-white font-bold rounded-2xl hover:bg-cyan-400 transition shadow-xl shadow-cyan-500/20 flex items-center gap-2'
+              }, copyStatus || contact.email),
+              contact.resume && React.createElement('a', { 
+                href: contact.resume, 
+                target: '_blank',
+                className: 'px-8 py-4 bg-white/5 border border-white/10 text-white font-bold rounded-2xl hover:bg-white/10 transition backdrop-blur-sm' 
+              }, 'Download CV ↓')
+            )
+          )
+        ),
+
+        // Social Bar
+        React.createElement('div', { className: 'bg-white border-b border-gray-100 py-6' },
+          React.createElement('div', { className: 'max-w-4xl mx-auto px-6 flex justify-center gap-12 grayscale opacity-60 hover:grayscale-0 hover:opacity-100 transition' },
+            contact.github && React.createElement('a', { href: contact.github, target: '_blank', className: 'text-gray-900 font-bold flex items-center gap-2' }, 'GitHub'),
+            contact.linkedin && React.createElement('a', { href: contact.linkedin, target: '_blank', className: 'text-blue-600 font-bold flex items-center gap-2' }, 'LinkedIn'),
+            contact.phone && React.createElement('a', { href: `tel:${contact.phone}`, className: 'text-teal-600 font-bold flex items-center gap-2' }, 'WhatsApp')
+          )
+        ),
+
+        // Skills Section
+        skills.length > 0 && React.createElement('section', { className: 'py-24 px-6 bg-gray-50' },
+          React.createElement('div', { className: 'max-w-4xl mx-auto' },
+            React.createElement('h2', { className: 'text-sm font-black text-cyan-600 uppercase tracking-widest text-center mb-4' }, 'Tech Stack'),
+            React.createElement('h3', { className: 'text-4xl font-bold text-center mb-16 text-gray-900' }, 'Core Competencies'),
+            React.createElement('div', { className: 'flex flex-wrap justify-center gap-4' },
+              skills.map((skill, idx) => 
+                React.createElement('span', { 
+                  key: skill, 
+                  className: 'px-6 py-3 bg-white border border-gray-200 rounded-2xl text-gray-700 font-bold shadow-sm hover:border-cyan-500 hover:text-cyan-600 transition cursor-default animate-fadeInUp',
+                  style: { animationDelay: `${0.1 * idx}s` }
+                }, skill)
+              )
+            )
+          )
+        ),
+
+        // Projects Section
+        projects.length > 0 && React.createElement('section', { id: 'projects', className: 'py-24 px-6' },
+          React.createElement('div', { className: 'max-w-6xl mx-auto' },
+            React.createElement('div', { className: 'flex justify-between items-end mb-16' },
+              React.createElement('div', {},
+                React.createElement('h2', { className: 'text-sm font-black text-cyan-600 uppercase tracking-widest mb-4' }, 'Recent Work'),
+                React.createElement('h3', { className: 'text-5xl font-bold text-gray-900' }, 'Selected Projects')
+              )
+            ),
+            React.createElement('div', { className: 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10' },
+              projects.map(p =>
+                React.createElement('div', { key: p.id, className: 'group relative bg-white rounded-3xl overflow-hidden border border-gray-100 shadow-sm hover:shadow-2xl transition-all duration-500 hover:-translate-y-2' },
+                  p.image && React.createElement('div', { className: 'overflow-hidden aspect-video' },
+                    React.createElement('img', { src: p.image, className: 'w-full h-full object-cover group-hover:scale-110 transition duration-500' })
+                  ),
+                  React.createElement('div', { className: 'p-8' },
+                    React.createElement('h4', { className: 'text-2xl font-bold text-gray-900 mb-3 group-hover:text-cyan-600 transition' }, p.title),
+                    React.createElement('p', { className: 'text-gray-500 mb-6 line-clamp-3 leading-relaxed' }, p.desc),
+                    p.tags && React.createElement('div', { className: 'flex flex-wrap gap-2 mb-8' },
+                      p.tags.map(tag => React.createElement('span', { key: tag, className: 'bg-gray-100 text-gray-600 px-4 py-1.5 rounded-xl text-xs font-bold' }, tag))
+                    ),
+                    p.link && React.createElement('a', { href: p.link, target: '_blank', className: 'inline-flex items-center gap-2 text-gray-900 font-black hover:gap-4 transition-all' }, 
+                      'VIEW CASE STUDY',
+                      React.createElement('span', {}, '→')
+                    )
+                  )
+                )
+              )
+            )
+          )
+        ),
+
+        // Experience Section
+        experience.length > 0 && React.createElement('section', { className: 'py-24 px-6 bg-slate-900 text-white' },
+          React.createElement('div', { className: 'max-w-4xl mx-auto' },
+            React.createElement('h2', { className: 'text-sm font-black text-cyan-400 uppercase tracking-widest text-center mb-4' }, 'Career Path'),
+            React.createElement('h3', { className: 'text-5xl font-bold text-center mb-20' }, 'Work Experience'),
+            React.createElement('div', { className: 'space-y-12' },
+              experience.map(exp =>
+                React.createElement('div', { key: exp.id, className: 'relative pl-8 border-l border-white/10 group' },
+                  React.createElement('div', { className: 'absolute left-[-5px] top-2 w-2.5 h-2.5 bg-cyan-500 rounded-full group-hover:scale-150 transition' }),
+                  React.createElement('div', { className: 'flex flex-col md:flex-row md:items-start gap-8' },
+                    exp.image && React.createElement('img', { src: exp.image, className: 'w-16 h-16 rounded-2xl object-cover bg-white/5 p-1' }),
+                    React.createElement('div', { className: 'flex-1' },
+                      React.createElement('div', { className: 'flex flex-wrap justify-between items-start gap-4 mb-4' },
+                        React.createElement('div', {},
+                          React.createElement('h4', { className: 'text-2xl font-bold mb-1' }, exp.company),
+                          React.createElement('p', { className: 'text-cyan-400 font-bold' }, exp.position)
+                        ),
+                        React.createElement('span', { className: 'px-4 py-1.5 bg-white/5 rounded-full text-sm font-bold text-gray-400' }, exp.duration)
+                      ),
+                      React.createElement('p', { className: 'text-gray-400 leading-relaxed' }, exp.desc)
+                    )
+                  )
+                )
+              )
+            )
+          )
+        ),
+
+        // Courses Section
+        courses.length > 0 && React.createElement('section', { className: 'py-24 px-6' },
+          React.createElement('div', { className: 'max-w-6xl mx-auto' },
+            React.createElement('h2', { className: 'text-sm font-black text-cyan-600 uppercase tracking-widest text-center mb-4' }, 'Learning'),
+            React.createElement('h3', { className: 'text-5xl font-bold text-center mb-20 text-gray-900' }, 'Certifications'),
+            React.createElement('div', { className: 'grid grid-cols-1 md:grid-cols-2 gap-8' },
+              courses.map(c =>
+                React.createElement('div', { key: c.id, className: 'p-8 bg-gray-50 rounded-3xl border border-gray-100 hover:border-cyan-500 transition' },
+                  React.createElement('div', { className: 'flex gap-6 items-start' },
+                    c.image && React.createElement('img', { src: c.image, className: 'w-20 h-20 rounded-2xl object-cover shadow-lg' }),
+                    React.createElement('div', {},
+                      React.createElement('h4', { className: 'text-xl font-bold text-gray-900 mb-1' }, c.title),
+                      React.createElement('p', { className: 'text-cyan-600 font-bold mb-3' }, c.issuer),
+                      React.createElement('p', { className: 'text-gray-500 text-sm mb-6' }, c.desc),
+                      c.cert && React.createElement('a', { href: c.cert, target: '_blank', className: 'inline-flex items-center gap-2 text-cyan-600 font-bold hover:gap-3 transition-all' }, 'View Certificate →')
+                    )
+                  )
+                )
+              )
+            )
+          )
+        ),
+
+        React.createElement('footer', { className: 'bg-slate-950 text-white py-20 px-6 border-t border-white/5' },
+          React.createElement('div', { className: 'max-w-4xl mx-auto text-center' },
+            React.createElement('h2', { className: 'text-4xl font-bold mb-8' }, 'Let\'s build something together'),
+            React.createElement('p', { className: 'text-gray-400 mb-12' }, 'Currently looking for Data Analyst and Engineering roles.'),
+            React.createElement('div', { className: 'flex justify-center gap-8 mb-16 grayscale opacity-50' },
+              React.createElement('span', {}, 'GitHub'),
+              React.createElement('span', {}, 'LinkedIn'),
+              React.createElement('span', {}, 'Email')
+            ),
+            React.createElement('p', { className: 'text-gray-600 text-sm' }, '© 2026 ' + about.name + '. Built with passion and React.')
+          )
+        )
+      );
+    }
+
+    // ===== MAIN APP =====
+    function App() {
+      const [isAdmin, setIsAdmin] = useState(false);
+      const [loggedIn, setLoggedIn] = useState(false);
+
+      useEffect(() => {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('admin') === 'true') {
+          setIsAdmin(true);
+        }
+      }, []);
+
+      if (isAdmin && !loggedIn) {
+        return React.createElement(LoginPage, {
+          onLogin: () => setLoggedIn(true)
+        });
+      }
+
+      if (isAdmin && loggedIn) {
+        return React.createElement(AdminSection, {
+          onLogout: () => { setLoggedIn(false); window.history.pushState({}, '', '?'); }
+        });
+      }
+
+      return React.createElement(PortfolioView);
+    }
+
+    // Render
+    ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
+  </script>
+</body>
+</html>
